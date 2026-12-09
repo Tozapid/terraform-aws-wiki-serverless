@@ -459,10 +459,10 @@ class SigningTest(unittest.TestCase):
                 pem = handle.read()
             message = b'{"Statement":[]}'
             expected = subprocess.run(
-                ["openssl", "dgst", "-sha1", "-sign", key_path],
+                ["openssl", "dgst", "-sha256", "-sign", key_path],
                 input=message, check=True, capture_output=True,
             ).stdout
-            self.assertEqual(lambda_app.rsa_sha1_sign(message, lambda_app.load_rsa_private_key(pem)), expected)
+            self.assertEqual(lambda_app.rsa_sha256_sign(message, lambda_app.load_rsa_private_key(pem)), expected)
 
     def test_pkcs8_key_is_accepted(self):
         with tempfile.TemporaryDirectory() as tmp:

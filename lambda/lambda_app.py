@@ -55,7 +55,7 @@ FILE_GRACE_SECONDS = 3600
 PASSWORD_SYMBOLS = "!@#%&*-_=+"
 BAD_TITLE_RE = re.compile(r"[\x00-\x1f\x7f\[\]{}|]")
 CONTENT_TYPE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.+-]*/[A-Za-z0-9][A-Za-z0-9.+-]*$")
-SHA1_DIGEST_INFO = bytes.fromhex("3021300906052b0e03021a05000414")
+SHA256_DIGEST_INFO = bytes.fromhex("3031300d060960864801650304020105000420")
 # Example files of the demo; the hourly reset brings back the tiddlers that use them.
 SEED_PREFIX = "files/seed/"
 
@@ -960,12 +960,13 @@ def file_cookies(host, now=None):
             "Condition": {"DateLessThan": {"AWS:EpochTime": expires}},
         }]
     }, separators=(",", ":")).encode("utf-8")
-    signature = rsa_sha1_sign(policy, signing_key())
+    signature = rsa_sha256_sign(policy, signing_key())
     attributes = f"Path=/files; Secure; HttpOnly; SameSite=Lax; Max-Age={COOKIE_SECONDS}"
     return [
         f"CloudFront-Policy={cloudfront_b64(policy)}; {attributes}",
         f"CloudFront-Signature={cloudfront_b64(signature)}; {attributes}",
         f"CloudFront-Key-Pair-Id={env('CLOUDFRONT_KEY_PAIR_ID')}; {attributes}",
+        f"CloudFront-Hash-Algorithm=SHA256; {attributes}",
     ]
 
 
@@ -983,7 +984,8 @@ def signing_key():
     return _signing_key
 
 
-# CloudFront wants RSASSA-PKCS1-v1_5 with SHA-1. The runtime has no crypto
+# CloudFront takes RSASSA-PKCS1-v1_5 with SHA-256 when the cookie
+# CloudFront-Hash-Algorithm says so; without it, SHA-1. The runtime has no crypto
 # package, so the key is read from its DER form and signed with plain pow().
 def der_read(data, offset):
     tag = data[offset]
@@ -1019,9 +1021,9 @@ def load_rsa_private_key(pem):
     return {"n": n, "e": e, "d": d, "p": p, "q": q, "dp": dp, "dq": dq, "qinv": qinv}
 
 
-def rsa_sha1_sign(message, key):
+def rsa_sha256_sign(message, key):
     size = (key["n"].bit_length() + 7) // 8
-    digest = SHA1_DIGEST_INFO + hashlib.sha1(message).digest()
+    digest = SHA256_DIGEST_INFO + hashlib.sha256(message).digest()
     encoded = b"\x00\x01" + b"\xff" * (size - len(digest) - 3) + b"\x00" + digest
     m = int.from_bytes(encoded, "big")
     s1 = pow(m, key["dp"], key["p"])
