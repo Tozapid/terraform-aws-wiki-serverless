@@ -210,7 +210,7 @@ test.after(async () => {
 });
 
 // A fresh browser profile and a fresh API for each test.
-async function openWiki(t, { signedIn = true, lang = "en", demo = true, api = fakeApi(SAMPLE) } = {}) {
+async function openWiki(t, { signedIn = true, lang = "en", demo = true, api = fakeApi(SAMPLE), apiDelay = 0 } = {}) {
   if (!executablePath) {
     if (process.env.CI) throw new Error("Chrome not found; set CHROME_PATH");
     t.skip("Chrome not found; set CHROME_PATH to run the interface tests");
@@ -236,6 +236,12 @@ async function openWiki(t, { signedIn = true, lang = "en", demo = true, api = fa
     if (url.pathname.startsWith("/api/")) {
       const body = request.postData() ? JSON.parse(request.postData()) : null;
       const [status, data] = api.handle(request.method(), url, body);
+      // A cold start: the first answer comes later, the rest at once.
+      if (apiDelay) {
+        const wait = apiDelay;
+        apiDelay = 0;
+        return setTimeout(() => reply(status, "application/json", JSON.stringify(data)), wait);
+      }
       return reply(status, "application/json", JSON.stringify(data));
     }
     if (url.pathname === "/config.js") return reply(200, "text/javascript", config(demo));
@@ -510,4 +516,27 @@ test("the users list shows two-factor authentication and resets it", async (t) =
   await until(async () => (await rows())[1][2] === "2FA: off", "2FA reset");
   assert.deepEqual(api.routes("PUT /admin/users").map((call) => call.body), [{ email: "guest@example.com", reset_mfa: true }]);
   assert.equal(await page.$$eval("table.users button", (nodes) => nodes.filter((node) => node.textContent === "Reset 2FA").length), 0);
+});
+
+test("a slow server: a bar along the top, then a note that it is waking up", async (t) => {
+  const slow = await openWiki(t, { lang: "ru", apiDelay: 3500 });
+  if (!slow) return;
+  const { page } = slow;
+  await page.waitForSelector(".net-loading", { timeout: 2000 });
+  assert.equal(await page.$(".net-loading-note"), null, "no note in the first seconds");
+  await page.waitForSelector(".net-loading-note", { timeout: 4000 });
+  assert.equal(await text(page, ".net-loading-note"), "Сервер просыпается, это займёт несколько секунд…");
+  assert.equal(await page.$eval(".net-loading-note", (node) => node.getAttribute("role")), "status");
+  await page.waitForSelector(card("Home") + " .body h2", { timeout: 10000 });
+  await page.waitForFunction(() => !document.querySelector(".net-loading, .net-loading-note"), { timeout: 5000 });
+});
+
+test("a quick server: no bar and no note", async (t) => {
+  const quick = await openWiki(t);
+  if (!quick) return;
+  const { page } = quick;
+  await page.waitForSelector(card("Home") + " .body h2");
+  assert.equal(await page.$(".page-loading"), null, "the first screen is gone");
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  assert.equal(await page.$(".net-loading, .net-loading-note"), null);
 });
