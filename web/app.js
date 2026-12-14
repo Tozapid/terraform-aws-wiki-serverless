@@ -1881,6 +1881,9 @@
     // through the API.
     const sections = config.demo ? [["language", t("Язык")]] : [["password", t("Пароль")], ["totp", t("Двухфакторная аутентификация")], ["language", t("Язык")]];
     if (state.admin) sections.push(["users", t("Пользователи")], ["files", t("Файлы")]);
+    // Backups of the whole site (backups.js): administrators, where the
+    // module has them on, and in the demo turned off.
+    if (state.admin && (config.backup || config.demo) && window.SiteBackups) sections.push(["backups", window.SiteBackups.title(I18n.lang)]);
     sections.push(["version", t("Версия")]);
     let current = sections.some(([key]) => key === section) ? section : sections[0][0];
     const body = el("div", { class: "settings-body" });
@@ -1907,7 +1910,15 @@
         },
       }, label)));
       body.replaceChildren();
-      if (current === "language") languageSection(body);
+      if (current === "backups") {
+        window.SiteBackups.render(body, {
+          apiBase: config.apiBase || "/api",
+          token: async () => (await currentSession()).getIdToken().getJwtToken(),
+          lang: I18n.lang,
+          demo: Boolean(config.demo),
+          contents: config.backupContents || {},
+        });
+      } else if (current === "language") languageSection(body);
       else if (current === "version") versionSection(body);
       else if (current === "users") usersSection(body);
       else if (current === "files") filesSection(body);
