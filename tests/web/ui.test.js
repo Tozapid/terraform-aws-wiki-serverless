@@ -442,7 +442,7 @@ test("the new password is typed twice", async (t) => {
   const opened = await openWiki(t, { demo: false });
   if (!opened) return;
   const { page } = opened;
-  await openSettings(page, "Password");
+  await openSettings(page, "Password and 2FA");
   await page.waitForSelector('.settings-body input[autocomplete="current-password"]');
   const [next, again] = await page.$$('.settings-body input[autocomplete="new-password"]');
   await page.type('.settings-body input[autocomplete="current-password"]', "old-Password-1");
@@ -463,14 +463,16 @@ test("the demo has no password or 2FA of the shared administrator", async (t) =>
   const { page } = wiki;
   await openSettings(page, "Language");
   const tabs = await page.$$eval(".dialog [role=tab]", (nodes) => nodes.map((node) => node.textContent));
-  assert.ok(!tabs.includes("Password") && !tabs.includes("Two-factor authentication"), tabs.join(", "));
+  assert.ok(!tabs.some((tab) => /Password|Two-factor|2FA/.test(tab)), tabs.join(", "));
 });
 
 test("two-factor authentication is turned on and off in the settings", async (t) => {
   const wiki = await openWiki(t, { demo: false });
   if (!wiki) return;
   const { page } = wiki;
-  await openSettings(page, "Two-factor authentication");
+  await openSettings(page, "Password and 2FA");
+  // The password and the authenticator app are on one tab.
+  assert.deepEqual(await page.$$eval(".settings-group h3", (nodes) => nodes.map((node) => node.textContent)), ["Password", "Two-factor authentication"]);
   await page.waitForSelector(".totp-status");
   assert.match(await text(page, ".totp-status"), /^Off\./);
 
@@ -481,7 +483,7 @@ test("two-factor authentication is turned on and off in the settings", async (t)
 
   await page.type('.settings-body input[autocomplete="one-time-code"]', "000000");
   await clickText(page, ".settings-body button", "Verify and turn on");
-  await until(async () => (await text(page, ".settings-body .error")) === "Wrong code", "wrong code message");
+  await until(async () => (await text(page, ".settings-totp .error")) === "Wrong code", "wrong code message");
   await page.type('.settings-body input[autocomplete="one-time-code"]', TOTP_CODE);
   await clickText(page, ".settings-body button", "Verify and turn on");
   await until(async () => /^on Signing in needs a code/.test(await text(page, ".totp-status")), "status after turning on");

@@ -362,6 +362,10 @@ p > .badge { margin-right: 6px; }
 
 /* Settings → Version: the version and the releases that came after it */
 
+/* Settings → Password and 2FA: the two parts one under the other. */
+.settings-group + .settings-group { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
+.settings-group h3 { margin: 0 0 12px; font-size: 16px; }
+
 .version-facts {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);

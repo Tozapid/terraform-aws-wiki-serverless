@@ -1879,7 +1879,7 @@
     // The demo shares one administrator: a password or 2FA changed in Cognito
     // would lock out the next visitor, and the reset only follows changes made
     // through the API.
-    const sections = config.demo ? [["language", t("Язык")]] : [["password", t("Пароль")], ["totp", t("Двухфакторная аутентификация")], ["language", t("Язык")]];
+    const sections = config.demo ? [["language", t("Язык")]] : [["security", t("Пароль и 2FA")], ["language", t("Язык")]];
     if (state.admin) sections.push(["users", t("Пользователи")], ["files", t("Файлы")]);
     // Backups of the whole site (backups.js): administrators, where the
     // module has them on, and in the demo turned off.
@@ -1922,8 +1922,7 @@
       else if (current === "version") versionSection(body);
       else if (current === "users") usersSection(body);
       else if (current === "files") filesSection(body);
-      else if (current === "totp") totpSection(body);
-      else passwordSection(body, wrap);
+      else securitySection(body);
     }
     document.querySelector(".dialog-wrap")?.remove();
     document.body.append(wrap);
@@ -1969,6 +1968,19 @@
   // The same drop-down as on the sign-in page; switching reloads the page.
   function languageSection(body) {
     body.append(languagePicker());
+  }
+
+  // The password and two-factor sign-in on one tab, as in the other
+  // *-serverless modules.
+  function securitySection(body) {
+    const password = el("div");
+    const totp = el("div", { class: "settings-totp" });
+    body.append(
+      el("section", { class: "settings-group" }, [el("h3", {}, t("Пароль")), password]),
+      el("section", { class: "settings-group" }, [el("h3", {}, t("Двухфакторная аутентификация")), totp]),
+    );
+    passwordSection(password);
+    totpSection(totp);
   }
 
   function passwordSection(body) {
