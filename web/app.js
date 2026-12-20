@@ -209,10 +209,7 @@
       el("section", { class: "login-card" }, [
         el("img", { class: "login-mark", src: "/favicon.svg", alt: "" }),
         el("h1", {}, t("Вики")),
-        demo.email ? el("p", { class: "demo-note" }, [
-          t("Демо: {email} / {password}.", { email: demo.email, password: demo.password }),
-          demo.reset ? " " + t("Через {hours} ч после изменений все данные и пользователи стираются.", { hours: demo.reset }) : "",
-        ]) : null,
+        demo.email ? el("p", { class: "demo-note" }, t("Демо: {email} / {password}.", { email: demo.email, password: demo.password })) : null,
         el("form", {
           onsubmit: (event) => {
             event.preventDefault();
@@ -1876,13 +1873,15 @@
     } catch (error) {
       // Offline or signed out: show what the current session allows.
     }
-    // The demo shares one administrator: a password or 2FA changed in Cognito
-    // would lock out the next visitor, and the reset only follows changes made
-    // through the API.
-    const sections = config.demo ? [["language", t("Язык")]] : [["security", t("Пароль и 2FA")], ["language", t("Язык")]];
+    // Visitors of a demo with a server share one account: none may change its
+    // password or lock it behind their own authenticator app. The static demo
+    // shows every section; its answers refuse what it cannot do.
+    const shared = config.demo && !config.demo.static;
+    const sections = [["language", t("Язык")]];
+    if (!shared) sections.unshift(["security", t("Пароль и 2FA")]);
     if (state.admin) sections.push(["users", t("Пользователи")], ["files", t("Файлы")]);
     // Backups of the whole site (backups.js): administrators, where the
-    // module has them on, and in the demo turned off.
+    // module has them on, and in a demo.
     if (state.admin && (config.backup || config.demo) && window.SiteBackups) sections.push(["backups", window.SiteBackups.title(I18n.lang)]);
     sections.push(["version", t("Версия")]);
     let current = sections.some(([key]) => key === section) ? section : sections[0][0];
@@ -1915,7 +1914,7 @@
           apiBase: config.apiBase || "/api",
           token: async () => (await currentSession()).getIdToken().getJwtToken(),
           lang: I18n.lang,
-          demo: Boolean(config.demo),
+          demo: Boolean(shared),
           contents: config.backupContents || {},
         });
       } else if (current === "language") languageSection(body);

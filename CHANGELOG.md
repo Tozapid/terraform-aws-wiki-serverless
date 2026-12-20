@@ -1,5 +1,16 @@
 # Changelog
 
+## v2.0.0
+
+### Changed
+
+- The public demo is static files on S3 and CloudFront (`demo/`): the page of `web/`, with the answers of the API made in the visitor's browser (`demo/web/`). It no longer deploys the module.
+
+### Removed
+
+- The reset of the demo: the function `<name>-reset`, its schedule, roles, log group and SSM parameter, and the input `reset_delay_hours`. A site that sets `reset_delay_hours` takes the line out; one that does not has nothing to do.
+- The example files under `files/seed/` of the files bucket: they are files of the static demo now. `terraform apply` deletes them from a site that had a reset.
+
 ## v1.11.0
 
 ### Changed

@@ -24,13 +24,14 @@ function chromePath() {
   return candidates.find((file) => file && fs.existsSync(file));
 }
 
-// demo: the public demo, whose settings have no password or 2FA.
+// demo: a public demo, whose settings have no password or 2FA; "static" is the
+// static demo (demo/web/), which shows every section.
 const config = (demo = true) => "window.WIKI_CONFIG = " + JSON.stringify({
   region: "eu-central-1",
   userPoolId: "eu-central-1_test",
   clientId: "test",
   apiBase: "/api",
-  demo: demo ? { email: ADMIN.email, password: ADMIN.password, reset: 6 } : null,
+  demo: demo ? { email: ADMIN.email, password: ADMIN.password, ...(demo === "static" ? { static: true } : {}) } : null,
 }) + ";";
 
 // Enough of amazon-cognito-identity-js for the page: one user, the session kept in localStorage.
@@ -464,6 +465,15 @@ test("the demo has no password or 2FA of the shared administrator", async (t) =>
   await openSettings(page, "Language");
   const tabs = await page.$$eval(".dialog [role=tab]", (nodes) => nodes.map((node) => node.textContent));
   assert.ok(!tabs.some((tab) => /Password|Two-factor|2FA/.test(tab)), tabs.join(", "));
+});
+
+test("the static demo shows every section of the settings", async (t) => {
+  const wiki = await openWiki(t, { demo: "static" });
+  if (!wiki) return;
+  const { page } = wiki;
+  await openSettings(page, "Password and 2FA");
+  const tabs = await page.$$eval(".dialog [role=tab]", (nodes) => nodes.map((node) => node.textContent));
+  assert.deepEqual(tabs, ["Password and 2FA", "Language", "Users", "Files", "Backups", "Version"]);
 });
 
 test("two-factor authentication is turned on and off in the settings", async (t) => {

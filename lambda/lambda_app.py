@@ -56,7 +56,7 @@ PASSWORD_SYMBOLS = "!@#%&*-_=+"
 BAD_TITLE_RE = re.compile(r"[\x00-\x1f\x7f\[\]{}|]")
 CONTENT_TYPE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.+-]*/[A-Za-z0-9][A-Za-z0-9.+-]*$")
 SHA256_DIGEST_INFO = bytes.fromhex("3031300d060960864801650304020105000420")
-# Example files of the demo; the hourly reset brings back the tiddlers that use them.
+# Files put there by hand are kept, whether a tiddler uses them or not.
 SEED_PREFIX = "files/seed/"
 
 _s3 = None
@@ -99,7 +99,6 @@ def handler(event, context):
             result = response(500, {"error": translate(lang, "Внутренняя ошибка")})
     if 200 <= result["statusCode"] < 300:
         attach_file_cookies(result, event)
-    arm_reset(method, result["statusCode"])
     logger.info("%s %s -> %s", method, path, result["statusCode"])
     return result
 
@@ -631,7 +630,7 @@ def orphan_files():
     """Files that no current tiddler or draft mentions, older than an hour.
 
     The hour leaves room for an upload that has not reached a draft yet.
-    Demo example files are kept even when their tiddler was deleted.
+    Files under files/seed/ are kept even so.
     """
     used = referenced_text()
     cutoff = time.time() - FILE_GRACE_SECONDS
@@ -1382,44 +1381,3 @@ def release_notes(value):
     parser.close()
     lines = (" ".join(line.split()) for line in "".join(parser.parts).splitlines())
     return "\n".join(line for line in lines if line)
-
-
-# The demo reset (reset.tf): the first change through the API starts a
-# one-off schedule of EventBridge Scheduler, which calls the reset function
-# RESET_DELAY_HOURS later and then deletes itself; while it waits, further
-# changes start none. A demo nobody changes is not reset at all.
-_reset_armed_until = 0.0
-_scheduler = None
-
-
-def arm_reset(method, status):
-    global _reset_armed_until, _scheduler
-    name = os.environ.get("RESET_SCHEDULE_NAME")
-    if not name or method in ("GET", "HEAD", "OPTIONS") or not 200 <= status < 300 or time.time() < _reset_armed_until:
-        return
-    from datetime import datetime as _datetime, timedelta as _timedelta, timezone as _timezone
-    at = _datetime.now(_timezone.utc) + _timedelta(hours=float(os.environ.get("RESET_DELAY_HOURS") or 6))
-    try:
-        if _scheduler is None:
-            import boto3 as _boto3
-            _scheduler = _boto3.client("scheduler")
-        _scheduler.create_schedule(
-            Name=name,
-            ScheduleExpression="at(%s)" % at.strftime("%Y-%m-%dT%H:%M:%S"),
-            ScheduleExpressionTimezone="UTC",
-            FlexibleTimeWindow={"Mode": "OFF"},
-            Target={
-                "Arn": os.environ["RESET_FUNCTION_ARN"],
-                "RoleArn": os.environ["RESET_ROLE_ARN"],
-                "Input": json.dumps({"reason": "changes"}),
-            },
-            ActionAfterCompletion="DELETE",
-        )
-        _reset_armed_until = at.timestamp()
-    except Exception as exc:
-        if (getattr(exc, "response", None) or {}).get("Error", {}).get("Code") == "ConflictException":
-            # A reset is already waiting; look again in ten minutes.
-            _reset_armed_until = time.time() + 600
-        else:
-            import logging as _logging
-            _logging.getLogger().exception("the demo reset was not scheduled")

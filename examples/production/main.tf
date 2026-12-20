@@ -1,5 +1,5 @@
 # Production: the module on your own domain, invitations by mail, no public
-# sign-in and no reset. Pin the module to a release; a newer
+# sign-in. Pin the module to a release; a newer
 # release is a change of version.
 terraform {
   required_version = ">= 1.10.0"

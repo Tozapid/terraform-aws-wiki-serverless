@@ -88,7 +88,7 @@ resource "aws_s3_bucket" "files" {
   #checkov:skip=CKV2_AWS_62:Uploads are referenced from tiddler text. Bucket notifications are not needed.
   #checkov:skip=CKV_AWS_18:The bucket is private. Reads need a signed cookie issued by the API, which logs the caller.
   bucket = local.files_bucket
-  # The demo's files are the examples of the reset; a destroy takes them along.
+  # A destroy of a public demo takes its files along.
   force_destroy = var.demo
 }
 
