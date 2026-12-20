@@ -24,7 +24,6 @@ locals {
   site_host     = local.custom_domain ? var.domain_name : aws_cloudfront_distribution.web.domain_name
   site_url      = "https://${local.site_host}"
 
-  reset = var.reset_delay_hours > 0
 
   # Every function runs on one Python. Its imports are lazy (PEP 810): a
   # module loads when first used, so a cold start skips the modules a

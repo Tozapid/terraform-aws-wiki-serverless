@@ -41,10 +41,10 @@ resource "aws_s3_object" "config" {
     user_pool_id    = aws_cognito_user_pool.main.id
     client_id       = aws_cognito_user_pool_client.web.id
     api_base        = "/api"
-    demo            = var.demo
     # The admin sign-in reaches the page only in demo mode.
-    demo_email  = var.demo ? var.admin_email : ""
-    demo_pass   = var.demo ? var.admin_password : ""
-    reset_every = var.reset_delay_hours
+    demo = jsonencode(var.demo ? {
+      email    = var.admin_email
+      password = var.admin_password
+    } : null)
   })
 }

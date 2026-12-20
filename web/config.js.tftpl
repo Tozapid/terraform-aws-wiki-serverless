@@ -5,7 +5,8 @@ window.WIKI_CONFIG = {
   apiBase: "${api_base}",
   backup: ${backup},
   backupContents: ${backup_contents},
-  // null outside the demo: an object, even an empty one, would make the
-  // page a demo and hide the password and two-factor settings.
-  demo: ${demo ? jsonencode({ email = demo_email, password = demo_pass, reset = reset_every }) : "null"}
+  // null outside a demo: an object, even an empty one, would make the page
+  // a demo and hide the password and two-factor settings. Only the static
+  // demo, with static: true, shows them.
+  demo: ${demo}
 };

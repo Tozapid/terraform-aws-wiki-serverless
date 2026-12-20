@@ -3,7 +3,7 @@
     "title": "Examples",
     "tags": [],
     "type": "text/vnd.tiddlywiki",
-    "text": "These tiddlers come back with every hourly reset of the demo. Edit or delete them freely.\n\n<<tagged \"Examples\">>\n\nThe markup is explained in [[$:/Markup]]."
+    "text": "These tiddlers are the examples of the demo. Edit or delete them freely: your changes stay in your browser, and ''Start over'' at the bottom of the page brings the examples back.\n\n<<tagged \"Examples\">>\n\nThe markup is explained in [[$:/Markup]]."
   },
   {
     "title": "Cat on a fence",
@@ -29,7 +29,7 @@
       "Examples"
     ],
     "type": "text/vnd.tiddlywiki",
-    "text": "Every part is a managed AWS service that costs nothing while nobody uses it.\n\n|!Part |!Service |!What it does |\n|Page |S3 + CloudFront |Serves `index.html`, scripts and styles |\n|Sign-in |Cognito |Invited users only, no self sign-up |\n|API |API Gateway + Lambda |Reads and saves tiddlers, checks the sign-in token |\n|Tiddlers |DynamoDB |Current text, full history, drafts and open tiddlers |\n|Files |S3 + CloudFront |Private bucket, read with a one-hour signed cookie |\n|Demo reset |EventBridge + Lambda |Puts everything back every hour |\n\nA table is lines of cells between `|`; a cell that starts with `!` is a heading."
+    "text": "Every part of a wiki of your own is a managed AWS service that costs nothing while nobody uses it. This demo has only the first one: your browser stands in for the rest.\n\n|!Part |!Service |!What it does |\n|Page |S3 + CloudFront |Serves `index.html`, scripts and styles |\n|Sign-in |Cognito |Invited users only, no self sign-up |\n|API |API Gateway + Lambda |Reads and saves tiddlers, checks the sign-in token |\n|Tiddlers |DynamoDB |Current text, full history, drafts and open tiddlers |\n|Files |S3 + CloudFront |Private bucket, read with a one-hour signed cookie |\n\nA table is lines of cells between `|`; a cell that starts with `!` is a heading."
   },
   {
     "title": "Weekend plans",

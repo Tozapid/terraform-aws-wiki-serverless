@@ -8,9 +8,7 @@ Notes are *tiddlers*: a title, text and tags. Open tiddlers form a story river; 
 
 **https://d1grd9lz4vxssg.cloudfront.net**
 
-Sign in with `admin@example.com` / `Demo-Password-1` (the fields are filled in for you).
-
-The demo is public and wiped six hours after the first change (a demo nobody changes is not wiped): all tiddlers, drafts, uploaded files and users go away, and the admin password is put back. Changing the password and two-factor authentication are hidden in the demo, so no visitor can lock the others out. A few example tiddlers — a video, a photo, a table, task lists and lorem ipsum — are written again after each wipe, so they are always there. Invitations do not send email in the demo; the temporary password is shown to the administrator instead.
+The demo is **static files**: the real page of [`web/`](web) with no server behind it, so nothing has to wake up and no sign-in is asked. Write, rename, tick off and delete tiddlers, attach photos, videos and files, search the texts, read the history, leave a draft and find it after a reload, switch the language: the answers of the API are made in your browser ([`demo/web/api.js`](demo/web/api.js)) over the examples of [`seed/tiddlers.json`](seed/tiddlers.json). Files you attach stay in your browser too. What you change stays in your browser; **Start over** at the bottom of the page brings the examples back. Every section of the settings is there to look at and click through: the password, two-factor authentication and the backups, the users answer "Not available in the demo" to a change.
 
 ## Features
 
@@ -52,10 +50,6 @@ flowchart LR
   L --> DDB[(DynamoDB)]
   L --> FILES
   L --> COG
-  EB[EventBridge<br/>rate 1 hour] --> R[Lambda: reset]
-  R --> DDB
-  R --> FILES
-  R --> COG
 ```
 
 | Part | Service |
@@ -65,7 +59,6 @@ flowchart LR
 | API | API Gateway HTTP API with a Cognito JWT authorizer, Lambda (Python, arm64) |
 | Tiddlers, history, drafts | DynamoDB on demand, one table |
 | Attachments | Private S3 bucket read through CloudFront with a one-hour signed cookie |
-| Demo reset | Lambda `reset.py`, a one-off EventBridge Scheduler schedule that the first change makes |
 
 ## What it costs
 
@@ -75,7 +68,7 @@ Estimate for **light use** — a handful of people, 20,000 API calls, 2,000 save
 
 | Service | Usage | Price | Per month |
 | --- | --- | --- | --- |
-| Lambda (API and the resets after changes) | ~21,000 invocations, 256 MB | free allowance | $0.00 |
+| Lambda (API) | ~21,000 invocations, 256 MB | free allowance | $0.00 |
 | API Gateway HTTP API | 20,000 requests | ~$1.20 per million | $0.02 |
 | DynamoDB on demand | 2,000 writes, 50,000 reads, < 1 GB | ~$0.76 / $0.15 per million, storage free | $0.01 |
 | DynamoDB point-in-time recovery | < 0.1 GB | ~$0.24 per GB | < $0.01 |
@@ -118,10 +111,9 @@ module "wiki" {
 | `admin_email` | — | The first user, an administrator |
 | `admin_password` | `""` | Its permanent password; empty: Cognito mails a temporary one |
 | `domain_name`, `route53_zone_name` | `""` | The wiki's name and its public Route 53 zone; empty: the `*.cloudfront.net` address |
-| `invite_emails` | `true` | Cognito mails the invitation with the temporary password; the demo never does |
+| `invite_emails` | `true` | Cognito mails the invitation with the temporary password; a public demo never does |
 | `file_max_bytes` | 10 MB | Largest attachment, up to what you are ready to store |
 | `demo` | `false` | Public demo: the sign-in published and filled in, no invitation mails, the attachments go with a destroy |
-| `reset_delay_hours` | `0` | The reset of the demo, that many hours after the first change (`6` there), with the example tiddlers of `seed/` |
 | `access_logs_bucket` | `""` | Bucket of the access logs (see [Access logs](#access-logs)) |
 | `site_backup` | `false` | Backups of the whole site to `<name>-backups-<account>` (see [Backups](#backups)) |
 | `files_key_from` | preview: its site | Stack whose CloudFront key signs the attachment cookies |
@@ -129,11 +121,15 @@ module "wiki" {
 
 Passwords have at least 12 characters with upper and lower case letters, a digit and a symbol. The zips of the functions are built at plan time in `.build/` of the root module, not of the module: a CI that carries what a plan makes to its apply leaves `.terraform/`, where a module fetched from git lives, behind.
 
-An account holds at most ten CloudFront public keys. A preview (`<name>-pr<N>`) therefore makes none: it signs the attachment cookies with the key of its main site, whose ids the main site keeps in the SSM parameter `/<name>/cloudfront-key-ids`, so the main demo has to be deployed before the first preview. `files_key_from` names another stack, or `""` gives a stack a key of its own.
+An account holds at most ten CloudFront public keys. A preview (`<name>-pr<N>`) therefore makes none: it signs the attachment cookies with the key of its main site, whose ids the main site keeps in the SSM parameter `/<name>/cloudfront-key-ids`, so the main site has to be deployed before the first preview. `files_key_from` names another stack, or `""` gives a stack a key of its own.
 
 ### The demo
 
-[`demo/`](demo) is the root module of the public demo: the module from `../` with `demo = true`, the published sign-in, no invitation mails, the reset six hours after a change and no domain, so it answers at its CloudFront address and touches no DNS.
+[`demo/`](demo) is the root module of the public demo, and it does **not** deploy the module: only a private bucket and a CloudFront distribution (`demo/site.tf`) at its CloudFront address. It serves `web/` as it is, with two changes: `index.html` loads `demo/web/kit.js` and `demo/web/api.js` in place of the Cognito library, and `config.js` carries the examples. `kit.js`, the same in every `*-serverless` module, stands in for the sign-in, answers `/api` and keeps the changes in the browser; `api.js` holds the rules of this API. **A change of the API that the page relies on goes into `demo/web/api.js` too.** No Lambda, API Gateway, Cognito or DynamoDB.
+
+The demo used to be the module itself. `demo/moved.tf` keeps its bucket and distribution, and so its address; the rest is destroyed. The CI refuses a plan that destroys a data bucket, the table or the user pool, so the first apply after this change is done by hand ([From a workstation](#from-a-workstation)).
+
+The module keeps the input `demo` for anyone who wants a public demo with a server; nothing resets its data.
 
 ## Deploy
 
@@ -163,7 +159,7 @@ An account holds at most ten CloudFront public keys. A preview (`<name>-pr<N>`) 
 
 [`.github/workflows/terraform.yml`](.github/workflows/terraform.yml) only calls the shared workflow of [Tozapid/demo-ci-cd-skeleton](https://github.com/Tozapid/demo-ci-cd-skeleton), with `working_directory: demo`; the same caller and the same jobs serve Hide-My-Email, inventory-serverless-aws and wiki-serverless-aws:
 
-- every push and pull request, three jobs side by side: `terraform fmt` and `terraform validate` of `demo/`, and with it of the module; the Lambda tests; the page's syntax check and its tests, where there are any;
+- every push and pull request, side by side: `terraform fmt` and `terraform validate` of `demo/` and, through `tests/module/`, of the module; the Lambda tests; the page's syntax check and its tests, where there are any;
 - pull requests from this repository: `terraform plan` in the environment `demo`, summary in the run;
 - a preview of a pull request, by hand: Run workflow with `preview` = its number deploys its last push once more as `wiki-serverless-pr<number>`, with its own state, and comments the address on it; it is destroyed when the pull request is merged or closed, by hand (`destroy`), or by the daily sweep, which also takes those not deployed for a week;
 - a push to `main` or a manual run: plan and apply in the environment `demo`. The job stops if the plan would destroy or replace a bucket, the table or the user pool; such a change has to be applied by hand. A manual run from another branch (Actions → terraform → Run workflow, pick the branch) deploys that branch the same way, over the same site: handy to try a change on the demo before merging. The next push to `main` puts main back. Applies run one at a time across branches.
@@ -196,7 +192,7 @@ terraform apply
 
 ## Backups
 
-With `site_backup = true` (production; the demo shows the section turned off) the module backs up the whole site to a bucket of its own, `<name>-backups-<account>` (`site-backup.tf`, encrypted with the AWS managed key `aws/s3`):
+With `site_backup = true` (production; the demo shows the section with made-up backups) the module backs up the whole site to a bucket of its own, `<name>-backups-<account>` (`site-backup.tf`, encrypted with the AWS managed key `aws/s3`):
 
 - the DynamoDB table, every item as DynamoDB JSON;
 - the Cognito users with their attributes, groups and two-factor state, and the groups (Cognito gives no passwords and no authenticator secrets);
@@ -231,12 +227,12 @@ The bucket is yours, in the same account: its policy has to let `delivery.logs.a
 | Path | What is there |
 | --- | --- |
 | `*.tf` | The module: its providers (`aws`, `aws.global`), inputs and outputs |
-| `demo/` | The public demo, a call of the module |
+| `demo/` | The public demo: static files, with `demo/web/` in place of the API |
+| `tests/module/` | A call of the module for `terraform validate` in the CI |
 | `examples/production/` | A starting point for production |
 | `web/` | The page: `app.js` (interface), `wikitext.js` (markup), `i18n.js` (translations), `styles.css`, `index.html` |
 | `lambda/lambda_app.py` | API, with tests in `lambda_app_test.py` |
-| `lambda/reset.py` | Hourly demo reset, with tests in `reset_test.py` |
-| `seed/` | Example tiddlers of the demo (`tiddlers.json`) and their files, uploaded to `files/seed/` |
+| `seed/` | The example tiddlers of the static demo (`tiddlers.json`) and their files |
 | `tests/web/` | Frontend tests |
 | `cloudfront/api_host.js` | CloudFront function that passes the site address to the API for the file cookie |
 | `.github/workflows/` | CI and deployment |
@@ -244,7 +240,7 @@ The bucket is yours, in the same account: its policy has to let `delivery.logs.a
 ## Tests
 
 ```bash
-cd lambda && python -m unittest -v lambda_app_test reset_test
+cd lambda && python -m unittest -v lambda_app_test
 cd tests/web && npm ci && npm test
 ```
 
@@ -254,7 +250,7 @@ cd tests/web && npm ci && npm test
 - open tiddlers and drafts per user, draft limits, error messages in the page language, titles that would break links;
 - administration: only the `admins` group gets in, invite, disable and delete users, no locking yourself out, cleanup of only old unused files;
 - CloudFront cookie signing, checked byte for byte against `openssl`;
-- the demo reset: wipes the table, every file version and other users, brings the admin back and writes the example tiddlers again, keeping their files; every file and link in the examples exists.
+- the examples of the static demo: the API would take every tiddler, and every file and link in them exists.
 
 **Frontend** (`tests/web/`, `node --test`):
 
